@@ -43,6 +43,7 @@ import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
 import pe.edu.tecsup.gowayki.domain.community.ReportKind
 import pe.edu.tecsup.gowayki.domain.legal.LegalLinks
+import pe.edu.tecsup.gowayki.domain.lines.LineSummary
 import pe.edu.tecsup.gowayki.domain.models.TransitLine
 import pe.edu.tecsup.gowayki.domain.planner.GeoPoint
 import pe.edu.tecsup.gowayki.domain.planner.TransitLeg
@@ -95,6 +97,7 @@ import pe.edu.tecsup.gowayki.ui.components.SoftButton
 import pe.edu.tecsup.gowayki.ui.components.StepRow
 import pe.edu.tecsup.gowayki.ui.components.gowaykiFieldColors
 import pe.edu.tecsup.gowayki.ui.components.parseLineColor
+import pe.edu.tecsup.gowayki.ui.lines.LinesViewModel
 import pe.edu.tecsup.gowayki.ui.map.CityMap
 import pe.edu.tecsup.gowayki.ui.map.MapOverlay
 import pe.edu.tecsup.gowayki.ui.map.itineraryEndpoints
@@ -899,6 +902,13 @@ fun LinesScreen(session: AppSession) {
     LaunchedEffect(Unit) { session.refreshPackMapData() }
     val lines = session.transitLines
     val geometry = session.selectedLineGeometry
+    val vm = remember { LinesViewModel() }
+    val ui by vm.state.collectAsState()
+    LaunchedEffect(lines) {
+        vm.onLinesLoaded(lines.map { LineSummary(id = it.id, name = it.shortName) })
+    }
+    val ids = ui.results.map { it.id }.toSet()
+    val shown = lines.filter { it.id in ids }
     GowaykiScreen(title = s.linesExplorer, onBack = { session.go(Screen.Home) }) {
         CityMap(
             modifier = Modifier.fillMaxWidth().height(GowaykiSize.mapCompact).clip(RoundedCornerShape(GowaykiRadius.lg)),
@@ -921,12 +931,28 @@ fun LinesScreen(session: AppSession) {
                 }
             }
         }
+        OutlinedTextField(
+            value = ui.query,
+            onValueChange = vm::onQueryChange,
+            label = { Text("Buscar línea") },
+            singleLine = true,
+            trailingIcon = {
+                if (ui.query.isNotEmpty()) {
+                    TextButton(onClick = vm::onClear) { Text("X") }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(GowaykiSpace.sm))
         LazyColumn(
             Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(GowaykiSpace.sm),
         ) {
-            items(lines, key = { it.id }) { line ->
-                LineRow(line, selected = session.selectedLine?.id == line.id) { session.selectLine(line) }
+            items(shown, key = { it.id }) { line ->
+                LineRow(line, selected = session.selectedLine?.id == line.id) {
+                    vm.onSelect(line.id)
+                    session.selectLine(line)
+                }
             }
             item { Spacer(Modifier.height(GowaykiSpace.md)) }
         }
