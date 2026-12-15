@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +88,12 @@ import pe.edu.tecsup.gowayki.ui.theme.GowaykiStroke
 import pe.edu.tecsup.gowayki.ui.theme.GowaykiTheme
 import pe.edu.tecsup.gowayki.ui.theme.GowaykiType
 import pe.edu.tecsup.gowayki.ui.theme.LocalMotionPrefs
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import kotlin.math.roundToInt
+import pe.edu.tecsup.gowayki.domain.weather.WeatherUiState
+import pe.edu.tecsup.gowayki.domain.weather.createWeatherRepository
+import pe.edu.tecsup.gowayki.ui.weather.WeatherViewModel
 
 /**
  * Recorrido principal: mapa + comparar rutas + detalle en hoja arrastrable.
@@ -102,6 +109,10 @@ fun MapsJourneyScreen(session: AppSession) {
     val planKey = remember(session.journey) {
         list.joinToString("|") { "${it.durationMinutes}:${it.transfers}:${it.legs.size}" }
     }
+    val scope = rememberCoroutineScope()
+    val weatherVm = remember { WeatherViewModel(createWeatherRepository(), scope) }
+    val weather by weatherVm.state.collectAsState()
+    LaunchedEffect(Unit) { weatherVm.load() }
     var sheetSnap by remember { mutableStateOf(JourneySheetSnap.Mid) }
     var chromeVisible by remember { mutableStateOf(reduce) }
 
@@ -128,6 +139,7 @@ fun MapsJourneyScreen(session: AppSession) {
 
     Box(Modifier.fillMaxSize().background(colors.background)) {
         JourneyMap(session, trip, padBottom)
+        WeatherBadge(weather, Modifier.align(Alignment.TopEnd).padding(top = 180.dp, end = 12.dp))
 
         AnimatedVisibility(
             visible = chromeVisible,
@@ -410,6 +422,22 @@ private fun EndpointRow(color: Color, label: String) {
             style = MaterialTheme.typography.subtitle2,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun WeatherBadge(state: WeatherUiState, modifier: Modifier = Modifier) {
+    val text = when (state) {
+        WeatherUiState.Loading -> "Clima…"
+        is WeatherUiState.Success -> "${state.weather.temperatureC.roundToInt()} °C"
+        is WeatherUiState.Error -> "Sin conexión"
+    }
+    Surface(modifier, shape = RoundedCornerShape(50), elevation = 4.dp) {
+        Text(
+            text,
+            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.caption
         )
     }
 }
