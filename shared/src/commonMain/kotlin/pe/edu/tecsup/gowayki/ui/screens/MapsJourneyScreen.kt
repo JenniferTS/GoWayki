@@ -139,7 +139,7 @@ fun MapsJourneyScreen(session: AppSession) {
 
     Box(Modifier.fillMaxSize().background(colors.background)) {
         JourneyMap(session, trip, padBottom)
-        WeatherBadge(weather, Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 12.dp))
+        WeatherBadge(weather, Modifier.align(Alignment.TopEnd).padding(top = 180.dp, end = 12.dp))
 
         AnimatedVisibility(
             visible = chromeVisible,
